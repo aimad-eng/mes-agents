@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mes Agents — Aimad Bendjaballah</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0f12;
+  --bg2: #13161b;
+  --bg3: #1a1e25;
+  --bg4: #222730;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #e8eaf0;
+  --text2: #8b909e;
+  --text3: #555a66;
+  --green: #1fcc8a;
+  --green2: #0f7a50;
+  --green-bg: rgba(31,204,138,0.08);
+  --blue: #4a9eff;
+  --blue-bg: rgba(74,158,255,0.08);
+  --purple: #9b7fff;
+  --purple-bg: rgba(155,127,255,0.08);
+  --amber: #f5a623;
+  --amber-bg: rgba(245,166,35,0.08);
+  --red: #ff5f5f;
+  --red-bg: rgba(255,95,95,0.08);
+  --radius: 10px;
+  --radius-lg: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Syne', sans-serif; font-size: 14px; overflow: hidden; }
+
+/* LAYOUT */
+.app { display: grid; grid-template-columns: 220px 1fr; grid-template-rows: 52px 1fr; height: 100vh; }
+.topbar { grid-column: 1/-1; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 14px; }
+.sidebar { background: var(--bg2); border-right: 1px solid var(--border); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.main { overflow-y: auto; padding: 24px; }
+
+/* TOPBAR */
+.logo { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+.logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.top-stats { margin-left: auto; display: flex; gap: 20px; }
+.top-stat { text-align: center; }
+.top-stat .val { font-size: 16px; font-weight: 700; color: var(--green); font-family: 'DM Mono', monospace; }
+.top-stat .lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; }
+.top-date { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; margin-left: 20px; }
+
+/* SIDEBAR */
+.sidebar-section { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 8px 4px; margin-top: 8px; }
+.nav-item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: var(--radius); cursor: pointer; color: var(--text2); font-size: 13px; font-weight: 500; transition: all 0.15s; border: 1px solid transparent; }
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { background: var(--green-bg); color: var(--green); border-color: rgba(31,204,138,0.2); }
+.nav-item .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+.nav-badge { margin-left: auto; font-size: 10px; background: var(--green); color: #000; border-radius: 999px; padding: 1px 6px; font-weight: 700; }
+
+/* PANELS */
+.panel { display: none; animation: fadeIn 0.2s ease; }
+.panel.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+/* PAGE HEADER */
+.page-header { margin-bottom: 24px; }
+.page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 4px; }
+.page-sub { font-size: 13px; color: var(--text2); }
+
+/* STAT CARDS */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+.stat-card .s-lbl { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.stat-card .s-val { font-size: 28px; font-weight: 700; font-family: 'DM Mono', monospace; }
+.stat-card .s-val.green { color: var(--green); }
+.stat-card .s-val.blue { color: var(--blue); }
+.stat-card .s-val.purple { color: var(--purple); }
+.stat-card .s-val.amber { color: var(--amber); }
+.stat-card .s-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+/* KANBAN */
+.kanban { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.kanban-col { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px; min-height: 400px; }
+.kanban-col-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.kanban-col-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.kanban-col-count { font-size: 11px; background: var(--bg4); color: var(--text2); border-radius: 999px; padding: 2px 8px; font-family: 'DM Mono', monospace; }
+.kanban-cards { display: flex; flex-direction: column; gap: 8px; }
+.kanban-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; cursor: pointer; transition: all 0.15s; }
+.kanban-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+.kanban-card .kc-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; line-height: 1.4; }
+.kanban-card .kc-meta { font-size: 11px; color: var(--text2); margin-bottom: 8px; }
+.kanban-card .kc-tjm { font-size: 12px; font-weight: 700; color: var(--green); font-family: 'DM Mono', monospace; }
+.kanban-card .kc-match { font-size: 10px; color: var(--text3); }
+.kanban-card .kc-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; font-weight: 500; }
+.tag.green { background: var(--green-bg); color: var(--green); }
+.tag.blue { background: var(--blue-bg); color: var(--blue); }
+.tag.purple { background: var(--purple-bg); color: var(--purple); }
+.tag.amber { background: var(--amber-bg); color: var(--amber); }
+.tag.red { background: var(--red-bg); color: var(--red); }
+.add-card-btn { width: 100%; padding: 8px; background: transparent; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text3); font-size: 12px; cursor: pointer; margin-top: 8px; transition: all 0.15s; font-family: 'Syne', sans-serif; }
+.add-card-btn:hover { border-color: var(--green); color: var(--green); background: var(--green-bg); }
+
+/* AGENTS PANEL */
+.agents-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+.agent-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; transition: all 0.2s; cursor: pointer; }
+.agent-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.agent-card.selected { border-color: var(--green); background: var(--green-bg); }
+.agent-avatar { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 14px; }
+.agent-avatar.green { background: var(--green-bg); }
+.agent-avatar.blue { background: var(--blue-bg); }
+.agent-avatar.purple { background: var(--purple-bg); }
+.agent-name { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.agent-role { font-size: 12px; color: var(--text2); margin-bottom: 12px; line-height: 1.5; }
+.agent-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--green); }
+.agent-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+/* CHAT */
+.chat-layout { display: grid; grid-template-columns: 200px 1fr; gap: 16px; height: calc(100vh - 180px); }
+.chat-agents { display: flex; flex-direction: column; gap: 6px; }
+.chat-agent-btn { padding: 10px 12px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: all 0.15s; }
+.chat-agent-btn.active { border-color: var(--green); background: var(--green-bg); }
+.chat-agent-btn .ca-name { font-size: 13px; font-weight: 600; color: var(--text); }
+.chat-agent-btn.active .ca-name { color: var(--green); }
+.chat-agent-btn .ca-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.chat-window { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); display: flex; flex-direction: column; overflow: hidden; }
+.chat-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.chat-header-avatar { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.chat-header-name { font-size: 14px; font-weight: 700; }
+.chat-header-sub { font-size: 11px; color: var(--text2); }
+.chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.msg { max-width: 85%; }
+.msg.agent { align-self: flex-start; }
+.msg.user { align-self: flex-end; }
+.msg-bubble { padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.6; }
+.msg.agent .msg-bubble { background: var(--bg3); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 4px; }
+.msg.user .msg-bubble { background: var(--green); color: #000; font-weight: 500; border-bottom-right-radius: 4px; }
+.msg-time { font-size: 10px; color: var(--text3); margin-top: 4px; font-family: 'DM Mono', monospace; }
+.msg.user .msg-time { text-align: right; }
+.chat-quick-btns { padding: 10px 14px; border-top: 1px solid var(--border); display: flex; gap: 6px; flex-wrap: wrap; }
+.quick-btn { padding: 5px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: 999px; font-size: 11px; color: var(--text2); cursor: pointer; transition: all 0.15s; font-family: 'Syne', sans-serif; white-space: nowrap; }
+.quick-btn:hover { border-color: var(--green); color: var(--green); background: var(--green-bg); }
+.chat-input-row { padding: 12px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.chat-input { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; color: var(--text); font-size: 13px; font-family: 'Syne', sans-serif; outline: none; transition: border-color 0.15s; }
+.chat-input:focus { border-color: var(--green); }
+.chat-send { padding: 10px 16px; background: var(--green); color: #000; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'Syne', sans-serif; transition: all 0.15s; white-space: nowrap; }
+.chat-send:hover { background: #1aaa72; }
+
+/* PROPALES PANEL */
+.propales-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.propale-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; }
+.propale-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.propale-card-title { font-size: 14px; font-weight: 700; }
+.propale-card-meta { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.propale-body { font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.7; color: var(--text2); background: var(--bg3); border-radius: var(--radius); padding: 12px; max-height: 200px; overflow-y: auto; white-space: pre-wrap; margin-bottom: 12px; }
+.propale-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* BUTTONS */
+.btn { padding: 8px 16px; border-radius: var(--radius); font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s; font-family: 'Syne', sans-serif; }
+.btn:active { transform: scale(0.97); }
+.btn-green { background: var(--green); color: #000; }
+.btn-green:hover { background: #1aaa72; }
+.btn-ghost { background: var(--bg3); border-color: var(--border); color: var(--text2); }
+.btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+.btn-outline-green { background: var(--green-bg); border-color: rgba(31,204,138,0.3); color: var(--green); }
+.btn-outline-green:hover { background: rgba(31,204,138,0.15); }
+.btn-sm { padding: 5px 10px; font-size: 11px; }
+
+/* MODAL */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 24px; width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.modal-title { font-size: 17px; font-weight: 700; }
+.modal-close { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; width: 30px; height: 30px; cursor: pointer; color: var(--text2); font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.form-group { margin-bottom: 14px; }
+.form-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; display: block; }
+.form-input, .form-select, .form-textarea { width: 100%; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 12px; color: var(--text); font-size: 13px; font-family: 'Syne', sans-serif; outline: none; transition: border-color 0.15s; }
+.form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--green); }
+.form-select option { background: var(--bg3); }
+.form-textarea { min-height: 100px; resize: vertical; font-family: 'DM Mono', monospace; font-size: 12px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 2px; }
+
+/* EMPTY STATE */
+.empty { text-align: center; padding: 40px 20px; color: var(--text3); }
+.empty .e-icon { font-size: 32px; margin-bottom: 12px; }
+.empty p { font-size: 13px; line-height: 1.6; }
+
+/* RELANCES PANEL */
+.relance-list { display: flex; flex-direction: column; gap: 10px; }
+.relance-item { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; display: flex; align-items: center; gap: 14px; }
+.relance-date { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--amber); min-width: 80px; }
+.relance-content { flex: 1; }
+.relance-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.relance-sub { font-size: 11px; color: var(--text2); }
+.relance-status { }
+
+/* CRITÈRES */
+.criteres-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+.critere-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+.critere-lbl { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.critere-val { font-size: 15px; font-weight: 700; color: var(--text); }
+.critere-val.green { color: var(--green); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-dot"></div>
+      Mes Agents
+    </div>
+    <div style="font-size:12px;color:var(--text3);margin-left:8px;">Aimad Bendjaballah · Freelance IDF</div>
+    <div class="top-stats">
+      <div class="top-stat"><div class="val" id="stat-total">0</div><div class="lbl">Candidatures</div></div>
+      <div class="top-stat"><div class="val" id="stat-actives">0</div><div class="lbl">En cours</div></div>
+      <div class="top-stat"><div class="val" id="stat-tjm">500€</div><div class="lbl">TJM min</div></div>
+    </div>
+    <div class="top-date" id="top-date"></div>
+    <button class="btn btn-green btn-sm" style="margin-left:12px;" onclick="openModal('modal-add')">+ Ajouter une offre</button>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">Navigation</div>
+    <div class="nav-item active" onclick="showPanel('cockpit',this)">
+      <span class="nav-icon">⬡</span> Cockpit
+    </div>
+    <div class="nav-item" onclick="showPanel('kanban',this)">
+      <span class="nav-icon">▦</span> Kanban
+      <span class="nav-badge" id="badge-kanban">0</span>
+    </div>
+    <div class="sidebar-section">Agents</div>
+    <div class="nav-item" onclick="showPanel('agents',this)">
+      <span class="nav-icon">◈</span> Mes Agents
+    </div>
+    <div class="nav-item" onclick="showPanel('chat',this)">
+      <span class="nav-icon">◎</span> Chat Agents
+    </div>
+    <div class="sidebar-section">Ressources</div>
+    <div class="nav-item" onclick="showPanel('propales',this)">
+      <span class="nav-icon">◻</span> Propales
+    </div>
+    <div class="nav-item" onclick="showPanel('relances',this)">
+      <span class="nav-icon">◷</span> Relances
+      <span class="nav-badge" id="badge-relances" style="background:var(--amber);color:#000;">0</span>
+    </div>
+    <div class="nav-item" onclick="showPanel('criteres',this)">
+      <span class="nav-icon">◇</span> Critères
+    </div>
+    <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--border);margin-top:20px;">
+      <div style="font-size:11px;color:var(--text3);padding:8px;line-height:1.6;">
+        Données stockées<br>localement · 100% privé
+      </div>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px;justify-content:center;" onclick="exportData()">Exporter JSON</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- COCKPIT -->
+    <div id="panel-cockpit" class="panel active">
+      <div class="page-header">
+        <div class="page-title">Cockpit</div>
+        <div class="page-sub">Vue d'ensemble de ta recherche freelance</div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="s-lbl">Total candidatures</div><div class="s-val green" id="c-total">0</div><div class="s-sub">depuis le début</div></div>
+        <div class="stat-card"><div class="s-lbl">En cours</div><div class="s-val blue" id="c-encours">0</div><div class="s-sub">en attente de réponse</div></div>
+        <div class="stat-card"><div class="s-lbl">Relances à faire</div><div class="s-val amber" id="c-relances">0</div><div class="s-sub">dans les 5 prochains jours</div></div>
+        <div class="stat-card"><div class="s-lbl">TJM moyen visé</div><div class="s-val purple" id="c-tjm">— €</div><div class="s-sub">sur tes candidatures</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+          <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);margin-bottom:14px;">Pipeline du jour</div>
+          <div id="cockpit-pipeline" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+          <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);margin-bottom:14px;">Mes critères actifs</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;"><span style="color:var(--text2)">TJM minimum</span><span style="color:var(--green);font-weight:700;font-family:'DM Mono',monospace;">500 €/jour</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;"><span style="color:var(--text2)">Statut</span><span>Freelance / Indépendant</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;"><span style="color:var(--text2)">Zone</span><span>Île-de-France</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;"><span style="color:var(--text2)">Postes ciblés</span><span style="color:var(--blue)">BA · PO · PMO · Testeur</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;"><span style="color:var(--text2)">Plateformes</span><span>Free-Work · Malt · Indeed</span></div>
+          </div>
+          <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+            <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">Actions rapides</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-outline-green btn-sm" onclick="openClaude('apporteur')">Chercher offres →</button>
+              <button class="btn btn-ghost btn-sm" onclick="openModal('modal-add')">+ Ajouter offre</button>
+              <button class="btn btn-ghost btn-sm" onclick="showPanel('kanban',null)">Voir Kanban →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+        <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text3);margin-bottom:14px;">Dernières candidatures</div>
+        <div id="cockpit-recent"></div>
+      </div>
+    </div>
+
+    <!-- KANBAN -->
+    <div id="panel-kanban" class="panel">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div><div class="page-title">Kanban candidatures</div><div class="page-sub">Suivi de toutes tes offres</div></div>
+        <button class="btn btn-green" onclick="openModal('modal-add')">+ Nouvelle offre</button>
+      </div>
+      <div class="kanban" id="kanban-board"></div>
+    </div>
+
+    <!-- AGENTS -->
+    <div id="panel-agents" class="panel">
+      <div class="page-header"><div class="page-title">Mes Agents</div><div class="page-sub">3 agents IA pour ta recherche freelance</div></div>
+      <div class="agents-grid">
+        <div class="agent-card" onclick="showPanel('chat',null);setAgent('apporteur')">
+          <div class="agent-avatar green">🔍</div>
+          <div class="agent-name">Apporteur d'affaire</div>
+          <div class="agent-role">Recherche les offres freelance correspondant à ton profil sur Malt, Free-Work, Indeed, Freelance.com…</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">
+            <span class="tag green">TJM 500€+ min</span>
+            <span class="tag blue">Île-de-France</span>
+            <span class="tag blue">Freelance</span>
+          </div>
+          <div class="agent-status"><div class="dot"></div>Actif · Prêt à chercher</div>
+        </div>
+        <div class="agent-card" onclick="showPanel('chat',null);setAgent('rh')">
+          <div class="agent-avatar blue">📋</div>
+          <div class="agent-name">Agent RH</div>
+          <div class="agent-role">Analyse la compatibilité offre/profil et adapte ta propale : titre, technologies, mise en valeur des expériences.</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">
+            <span class="tag blue">Adaptation propale</span>
+            <span class="tag purple">Matching</span>
+          </div>
+          <div class="agent-status"><div class="dot"></div>Actif · Propale chargée</div>
+        </div>
+        <div class="agent-card" onclick="showPanel('chat',null);setAgent('secretaire')">
+          <div class="agent-avatar purple">📬</div>
+          <div class="agent-name">Secrétaire</div>
+          <div class="agent-role">Vérifie les dossiers, génère les récaps avec liens de postulation et propales, prépare les relances J+5.</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;">
+            <span class="tag purple">Récap email</span>
+            <span class="tag amber">Relances</span>
+          </div>
+          <div class="agent-status"><div class="dot"></div>Actif · En attente de dossiers</div>
+        </div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Comment utiliser les agents</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
+          <div style="background:var(--bg3);border-radius:var(--radius);padding:14px;">
+            <div style="font-size:11px;color:var(--green);font-weight:700;margin-bottom:6px;">ÉTAPE 1 · Apporteur</div>
+            <div style="font-size:12px;color:var(--text2);line-height:1.6;">Clique "Chercher offres" → va dans Claude.ai → copie le prompt → récupère les offres → ajoute-les dans le Kanban</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:var(--radius);padding:14px;">
+            <div style="font-size:11px;color:var(--blue);font-weight:700;margin-bottom:6px;">ÉTAPE 2 · RH</div>
+            <div style="font-size:12px;color:var(--text2);line-height:1.6;">Sélectionne une offre → clique "Adapter propale" → va dans Claude.ai → récupère la propale adaptée → colle-la dans la fiche</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:var(--radius);padding:14px;">
+            <div style="font-size:11px;color:var(--purple);font-weight:700;margin-bottom:6px;">ÉTAPE 3 · Secrétaire</div>
+            <div style="font-size:12px;color:var(--text2);line-height:1.6;">Clique "Récap du jour" → copie le récap avec liens → envoie-toi par email → postule en cliquant les liens</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div id="panel-chat" class="panel">
+      <div class="page-header"><div class="page-title">Chat Agents</div><div class="page-sub">Prompts prêts à copier pour Claude.ai</div></div>
+      <div class="chat-layout">
+        <div class="chat-agents">
+          <div class="chat-agent-btn active" id="ca-apporteur" onclick="setAgent('apporteur')">
+            <div class="ca-name">🔍 Apporteur</div>
+            <div class="ca-sub">Recherche d'offres</div>
+          </div>
+          <div class="chat-agent-btn" id="ca-rh" onclick="setAgent('rh')">
+            <div class="ca-name">📋 Agent RH</div>
+            <div class="ca-sub">Adaptation propale</div>
+          </div>
+          <div class="chat-agent-btn" id="ca-secretaire" onclick="setAgent('secretaire')">
+            <div class="ca-name">📬 Secrétaire</div>
+            <div class="ca-sub">Récap & relances</div>
+          </div>
+          <div style="margin-top:12px;padding:12px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-size:11px;color:var(--text3);line-height:1.6;">
+            Copie le prompt généré et colle-le dans <strong style="color:var(--text2);">claude.ai</strong> pour que l'agent réponde.
+          </div>
+          <a href="https://claude.ai" target="_blank" class="btn btn-outline-green" style="margin-top:6px;justify-content:center;text-decoration:none;">Ouvrir Claude.ai →</a>
+        </div>
+        <div class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-avatar" id="chat-avatar" style="background:var(--green-bg)">🔍</div>
+            <div>
+              <div class="chat-header-name" id="chat-name">Apporteur d'affaire</div>
+              <div class="chat-header-sub" id="chat-sub">Génère un prompt de recherche d'offres</div>
+            </div>
+          </div>
+          <div class="chat-messages" id="chat-messages">
+            <div class="msg agent">
+              <div class="msg-bubble">Bonjour Aimad ! Je suis l'<strong>Apporteur d'affaire</strong>. Clique sur un bouton ci-dessous pour générer le prompt correspondant, puis copie-le dans Claude.ai.</div>
+              <div class="msg-time">maintenant</div>
+            </div>
+          </div>
+          <div class="chat-quick-btns" id="chat-quick-btns"></div>
+          <div class="chat-input-row">
+            <input class="chat-input" id="chat-input" placeholder="Personnalise le prompt (ex: ajoute Agile, SAFe...)" onkeydown="if(event.key==='Enter')sendChat()"/>
+            <button class="chat-send" onclick="sendChat()">Générer prompt →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROPALES -->
+    <div id="panel-propales" class="panel">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div><div class="page-title">Propales</div><div class="page-sub">Tes propositions adaptées par offre</div></div>
+        <button class="btn btn-green" onclick="openModal('modal-propale')">+ Nouvelle propale</button>
+      </div>
+      <div class="propales-grid" id="propales-container"></div>
+    </div>
+
+    <!-- RELANCES -->
+    <div id="panel-relances" class="panel">
+      <div class="page-header"><div class="page-title">Relances</div><div class="page-sub">Suivi des relances à J+5</div></div>
+      <div class="relance-list" id="relances-container"></div>
+    </div>
+
+    <!-- CRITÈRES -->
+    <div id="panel-criteres" class="panel">
+      <div class="page-header"><div class="page-title">Mes critères</div><div class="page-sub">Paramètres de recherche des agents</div></div>
+      <div class="criteres-grid">
+        <div class="critere-card"><div class="critere-lbl">TJM minimum</div><div class="critere-val green">500 €/jour</div></div>
+        <div class="critere-card"><div class="critere-lbl">Statut</div><div class="critere-val">Freelance / Indépendant</div></div>
+        <div class="critere-card"><div class="critere-lbl">Zone géographique</div><div class="critere-val">Île-de-France</div></div>
+        <div class="critere-card"><div class="critere-lbl">Télétravail</div><div class="critere-val">Hybride OK</div></div>
+        <div class="critere-card"><div class="critere-lbl">Disponibilité</div><div class="critere-val green">ASAP</div></div>
+        <div class="critere-card"><div class="critere-lbl">Durée mission min</div><div class="critere-val">3 mois</div></div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:16px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Postes ciblés</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="tag blue">Business Analyst</span><span class="tag blue">Proxy PO</span><span class="tag blue">Product Owner</span><span class="tag blue">Testeur fonctionnel</span><span class="tag blue">Chef de projet IT</span><span class="tag blue">PMO</span>
+        </div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:16px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Plateformes actives</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <span class="tag green">Free-Work</span><span class="tag green">Malt</span><span class="tag green">Freelance.com</span><span class="tag green">Indeed</span><span class="tag green">Comet</span><span class="tag green">Apec</span>
+          <span class="tag red">LinkedIn (exclu)</span>
+        </div>
+      </div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:12px;">Profil de référence</div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);line-height:1.8;background:var(--bg3);padding:14px;border-radius:var(--radius);">Proxy PO / Business Analyst — Aimad Bendjaballah
+Coface (2025) · BNP Paribas (2021–2025) · AFD (2019–2021) · Banque de France (2018)
+Compétences : Agile Scrum, SAFe, Jira, Confluence, Xray, Squash, Postman, SQL, Python
+Secteurs : Banque · Finance · Assurance | COREP · LCR · NSFR · ALMM · Bâle III
+Contact : a.bendjaballah1306@gmail.com</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL AJOUTER OFFRE -->
+<div class="modal-overlay" id="modal-add">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Ajouter une offre</div>
+      <button class="modal-close" onclick="closeModal('modal-add')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Titre du poste</label>
+      <input class="form-input" id="f-titre" placeholder="ex: Proxy PO · Banque Assurance"/>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Entreprise / Plateforme</label>
+        <input class="form-input" id="f-entreprise" placeholder="ex: Free-Work / BNP Paribas"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lieu</label>
+        <input class="form-input" id="f-lieu" placeholder="ex: Paris, La Défense"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">TJM (€/jour)</label>
+        <input class="form-input" id="f-tjm" type="number" placeholder="550"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Match (%)</label>
+        <input class="form-input" id="f-match" type="number" placeholder="88"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Durée</label>
+        <input class="form-input" id="f-duree" placeholder="ex: 6 mois, 1 an"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Statut</label>
+        <select class="form-select" id="f-statut">
+          <option value="trouvee">Offre trouvée</option>
+          <option value="propale">Propale en cours</option>
+          <option value="pret">Dossier prêt</option>
+          <option value="postule">Postulé</option>
+          <option value="relance">Relance</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Lien de postulation</label>
+      <input class="form-input" id="f-lien" placeholder="https://www.free-work.com/..."/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description courte</label>
+      <textarea class="form-textarea" id="f-desc" placeholder="Contexte, missions principales, stack technique..." style="min-height:70px;"></textarea>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-ghost" onclick="closeModal('modal-add')">Annuler</button>
+      <button class="btn btn-green" onclick="addOffre()">Ajouter →</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PROPALE -->
+<div class="modal-overlay" id="modal-propale">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Nouvelle propale</div>
+      <button class="modal-close" onclick="closeModal('modal-propale')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Titre de la propale</label>
+      <input class="form-input" id="fp-titre" placeholder="ex: Propale adaptée · PMO Bâle III"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Pour quelle offre ?</label>
+      <input class="form-input" id="fp-offre" placeholder="ex: PMO La Défense · 600€/j"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contenu de la propale</label>
+      <textarea class="form-textarea" id="fp-contenu" style="min-height:180px;" placeholder="Colle ici la propale adaptée générée par l'agent RH..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-ghost" onclick="closeModal('modal-propale')">Annuler</button>
+      <button class="btn btn-green" onclick="addPropale()">Sauvegarder →</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETAIL OFFRE -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="d-titre">Détail offre</div>
+      <button class="modal-close" onclick="closeModal('modal-detail')">✕</button>
+    </div>
+    <div id="d-content"></div>
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
+      <button class="btn btn-green" id="d-postule-btn">Postuler →</button>
+      <button class="btn btn-outline-green" onclick="openClaude('rh')">Adapter propale →</button>
+      <select class="form-select" id="d-statut-change" style="width:auto;" onchange="changeStatut()">
+        <option value="">Changer le statut...</option>
+        <option value="trouvee">Offre trouvée</option>
+        <option value="propale">Propale en cours</option>
+        <option value="pret">Dossier prêt</option>
+        <option value="postule">Postulé</option>
+        <option value="relance">Relance</option>
+        <option value="reponse">Réponse reçue</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" id="d-delete-btn" style="color:var(--red);border-color:var(--red-bg);">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+let offres = JSON.parse(localStorage.getItem('offres') || '[]');
+let propales = JSON.parse(localStorage.getItem('propales') || '[]');
+let currentDetailId = null;
+
+const COLUMNS = [
+  { id:'trouvee', label:'Offre trouvée', color:'var(--text2)' },
+  { id:'propale', label:'Propale en cours', color:'var(--amber)' },
+  { id:'pret',    label:'Dossier prêt', color:'var(--blue)' },
+  { id:'postule', label:'Postulé', color:'var(--green)' },
+  { id:'relance', label:'Relance', color:'var(--purple)' },
+  { id:'reponse', label:'Réponse reçue', color:'var(--green)' }
+];
+
+const AGENTS = {
+  apporteur: {
+    name:"Apporteur d'affaire", icon:'🔍', bg:'var(--green-bg)', color:'var(--green)',
+    sub:'Génère un prompt de recherche d\'offres',
+    quickBtns:[
+      { lbl:'Recherche standard', prompt: `Agent Apporteur d'affaire : recherche des offres freelance correspondant à mon profil BA/Proxy PO/PO/Testeur/Chef de projet IT. Critères : TJM minimum 500€/jour, Freelance/Indépendant uniquement, Île-de-France, tous les sites sauf LinkedIn (Malt, Freelance.com, Comet, Free-Work, Apec, Indeed). Mots-clés : Agile, Banque, Finance, Assurance. Génère 5 offres réalistes avec titre, société/plateforme, TJM, durée, description et technologies requises.` },
+      { lbl:'Focus Banque/Finance', prompt: `Agent Apporteur d'affaire : recherche des offres freelance spécialisées Banque/Finance/Réglementaire (Bâle III, COREP, IFRS). Profil : BA/PMO senior. Critères : TJM 550€+/j, Freelance, Île-de-France, Free-Work et Freelance.com en priorité. Génère 5 offres avec liens et technologies.` },
+      { lbl:'Focus Assurance', prompt: `Agent Apporteur d'affaire : recherche des offres freelance secteur Assurance (Assurance-Crédit, IARD, Vie). Profil : Proxy PO/BA avec expérience Coface. Critères : TJM 500€+/j, Freelance, Île-de-France. Génère 5 offres avec TJM, durée et stack technique.` },
+      { lbl:'Relance semaine', prompt: `Agent Apporteur d'affaire : recherche les nouvelles offres freelance parues cette semaine pour un profil BA/Proxy PO/PMO senior, Île-de-France, TJM 500€+/j, Freelance. Sites : Free-Work, Malt, Indeed. Priorité aux offres démarrage ASAP.` }
+    ],
+    welcome:`Bonjour Aimad ! Je suis l'<strong>Apporteur d'affaire</strong>. Génère un prompt ci-dessous, copie-le et colle-le dans Claude.ai pour trouver tes prochaines missions.`
+  },
+  rh: {
+    name:'Agent RH', icon:'📋', bg:'var(--blue-bg)', color:'var(--blue)',
+    sub:'Adapte ta propale à une offre',
+    quickBtns:[
+      { lbl:'Adapter propale BA', prompt: `Agent RH : adapte ma propale Business Analyst pour une offre BA Agile en Île-de-France à 550€/j. Optimise le titre, mets en avant Agile Scrum, Jira, SQL. Propale de base : Proxy PO / Business Analyst Aimad Bendjaballah — Coface (2025), BNP Paribas (2021-2025), AFD (2019-2021), Banque de France (2018). Contact : a.bendjaballah1306@gmail.com` },
+      { lbl:'Adapter propale PMO', prompt: `Agent RH : adapte ma propale pour un poste PMO / Chef de projet IT Reporting Réglementaire Bâle III. Mets en avant COREP, LCR, NSFR, ALMM, BNP Paribas 4 ans, Banque de France. TJM cible 600€/j. Propale : Proxy PO/BA Aimad Bendjaballah.` },
+      { lbl:'Adapter propale Proxy PO', prompt: `Agent RH : adapte ma propale pour un poste Proxy Product Owner. Mets en avant la gestion de backlog, User Stories, cérémonies Agile SAFe et Scrum, expérience Coface. Supprime les éléments trop techniques non pertinents pour un PO.` },
+      { lbl:'Analyser compatibilité', prompt: `Agent RH : analyse la compatibilité entre mon profil et une offre Proxy PO/BA Agile Île-de-France 550€/j. Donne un score de matching %, liste les forces, les lacunes et tes recommandations. Mon profil : BA/PMO senior avec Coface, BNP Paribas, AFD, Banque de France.` }
+    ],
+    welcome:`Bonjour Aimad ! Je suis l'<strong>Agent RH</strong>. Génère un prompt d'adaptation de propale, copie-le dans Claude.ai, et récupère ta propale personnalisée à coller dans la fiche offre.`
+  },
+  secretaire: {
+    name:'Secrétaire', icon:'📬', bg:'var(--purple-bg)', color:'var(--purple)',
+    sub:'Génère un récap et prépare les relances',
+    quickBtns:[
+      { lbl:'Récap du jour', prompt: `Agent Secrétaire : génère un récapitulatif email de mes candidatures du jour ${new Date().toLocaleDateString('fr-FR')}. Inclus pour chaque dossier : titre du poste, lieu, TJM, match %, lien de postulation, propale prête à copier, et conseils avant entretien. Format professionnel en français à envoyer à a.bendjaballah1306@gmail.com.` },
+      { lbl:'Préparer relances J+5', prompt: `Agent Secrétaire : prépare 3 emails de relance courts et professionnels pour mes candidatures envoyées il y a 5 jours. Postes : PMO Bâle III La Défense, Proxy PO Data Puteaux, Proxy PO Assurance Paris. Ton professionnel, 3 lignes max par email.` },
+      { lbl:'Vérifier dossier', prompt: `Agent Secrétaire : fais une vérification finale de mon dossier de candidature. Vérifie que la propale est cohérente, que toutes les infos clés sont présentes (titre, compétences, expériences, contact), et liste les corrections éventuelles. Propale : Proxy PO/BA Aimad Bendjaballah — Coface, BNP Paribas, AFD, Banque de France.` },
+      { lbl:'Bilan hebdomadaire', prompt: `Agent Secrétaire : génère un bilan hebdomadaire de ma recherche freelance. Résume les offres étudiées, les candidatures envoyées, les relances à prévoir, et les points d'amélioration pour la semaine suivante. Critères : TJM 500€+/j, Freelance, Île-de-France.` }
+    ],
+    welcome:`Bonjour Aimad ! Je suis le <strong>Secrétaire</strong>. Génère un prompt de récap ou de relance, copie-le dans Claude.ai pour obtenir ton email prêt à envoyer.`
+  }
+};
+
+let currentAgent = 'apporteur';
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+function showPanel(name, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+  if (name === 'kanban') renderKanban();
+  if (name === 'cockpit') renderCockpit();
+  if (name === 'propales') renderPropales();
+  if (name === 'relances') renderRelances();
+  if (name === 'chat') renderChat();
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ── OFFRES ────────────────────────────────────────────────────────────────────
+function addOffre() {
+  const titre = document.getElementById('f-titre').value.trim();
+  if (!titre) return;
+  const offre = {
+    id: Date.now(),
+    titre,
+    entreprise: document.getElementById('f-entreprise').value,
+    lieu: document.getElementById('f-lieu').value,
+    tjm: parseInt(document.getElementById('f-tjm').value) || 500,
+    match: parseInt(document.getElementById('f-match').value) || 80,
+    duree: document.getElementById('f-duree').value,
+    statut: document.getElementById('f-statut').value,
+    lien: document.getElementById('f-lien').value,
+    desc: document.getElementById('f-desc').value,
+    date: new Date().toLocaleDateString('fr-FR'),
+    dateISO: new Date().toISOString()
+  };
+  offres.unshift(offre);
+  save();
+  closeModal('modal-add');
+  ['f-titre','f-entreprise','f-lieu','f-tjm','f-match','f-duree','f-lien','f-desc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-statut').value = 'trouvee';
+  renderAll();
+}
+
+function openDetail(id) {
+  const o = offres.find(x => x.id === id);
+  if (!o) return;
+  currentDetailId = id;
+  document.getElementById('d-titre').textContent = o.titre;
+  const matchColor = o.match >= 90 ? 'var(--green)' : o.match >= 80 ? 'var(--blue)' : 'var(--amber)';
+  document.getElementById('d-content').innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+      <span class="tag green">${o.tjm} €/j</span>
+      <span class="tag blue">${o.match}% match</span>
+      <span class="tag purple">${o.statut}</span>
+      ${o.duree ? `<span class="tag amber">${o.duree}</span>` : ''}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;font-size:13px;">
+      <div><span style="color:var(--text3)">Plateforme :</span> ${o.entreprise||'—'}</div>
+      <div><span style="color:var(--text3)">Lieu :</span> ${o.lieu||'—'}</div>
+      <div><span style="color:var(--text3)">Ajouté le :</span> ${o.date}</div>
+    </div>
+    ${o.desc ? `<div style="background:var(--bg3);border-radius:var(--radius);padding:12px;font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:14px;">${o.desc}</div>` : ''}
+    ${o.lien ? `<div style="margin-bottom:8px;"><a href="${o.lien}" target="_blank" style="color:var(--blue);font-size:12px;">${o.lien}</a></div>` : ''}
+  `;
+  if (o.lien) {
+    document.getElementById('d-postule-btn').onclick = () => window.open(o.lien, '_blank');
+    document.getElementById('d-postule-btn').style.display = '';
+  } else {
+    document.getElementById('d-postule-btn').style.display = 'none';
+  }
+  document.getElementById('d-delete-btn').onclick = () => { deleteOffre(id); closeModal('modal-detail'); };
+  openModal('modal-detail');
+}
+
+function changeStatut() {
+  const val = document.getElementById('d-statut-change').value;
+  if (!val || !currentDetailId) return;
+  const o = offres.find(x => x.id === currentDetailId);
+  if (o) { o.statut = val; save(); renderAll(); }
+  closeModal('modal-detail');
+}
+
+function deleteOffre(id) {
+  offres = offres.filter(x => x.id !== id);
+  save();
+  renderAll();
+}
+
+// ── PROPALES ──────────────────────────────────────────────────────────────────
+function addPropale() {
+  const titre = document.getElementById('fp-titre').value.trim();
+  if (!titre) return;
+  propales.unshift({ id: Date.now(), titre, offre: document.getElementById('fp-offre').value, contenu: document.getElementById('fp-contenu').value, date: new Date().toLocaleDateString('fr-FR') });
+  save();
+  closeModal('modal-propale');
+  ['fp-titre','fp-offre','fp-contenu'].forEach(id => document.getElementById(id).value = '');
+  renderPropales();
+}
+
+function deletePropale(id) {
+  propales = propales.filter(x => x.id !== id);
+  save();
+  renderPropales();
+}
+
+function copyPropale(id) {
+  const p = propales.find(x => x.id === id);
+  if (p) { navigator.clipboard.writeText(p.contenu); }
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderKanban() {
+  const board = document.getElementById('kanban-board');
+  board.innerHTML = '';
+  COLUMNS.forEach(col => {
+    const cards = offres.filter(o => o.statut === col.id);
+    const colEl = document.createElement('div');
+    colEl.className = 'kanban-col';
+    colEl.innerHTML = `
+      <div class="kanban-col-header">
+        <div class="kanban-col-title" style="color:${col.color}">${col.label}</div>
+        <div class="kanban-col-count">${cards.length}</div>
+      </div>
+      <div class="kanban-cards" id="kc-${col.id}">
+        ${cards.map(o => `
+          <div class="kanban-card" onclick="openDetail(${o.id})">
+            <div class="kc-title">${o.titre}</div>
+            <div class="kc-meta">${o.entreprise||''} ${o.lieu ? '· '+o.lieu : ''}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div class="kc-tjm">${o.tjm}€/j</div>
+              <div class="kc-match">${o.match}% match</div>
+            </div>
+            <div class="kc-tags">
+              ${o.duree ? `<span class="tag amber">${o.duree}</span>` : ''}
+              <span class="tag ${o.match>=90?'green':o.match>=80?'blue':'amber'}">${o.match}%</span>
+            </div>
+          </div>`).join('')}
+      </div>
+      <button class="add-card-btn" onclick="openModal('modal-add')">+ Ajouter</button>`;
+    board.appendChild(colEl);
+  });
+}
+
+function renderCockpit() {
+  const total = offres.length;
+  const encours = offres.filter(o => ['propale','pret','postule'].includes(o.statut)).length;
+  const relances = offres.filter(o => o.statut === 'relance').length;
+  const tjmMoy = offres.length ? Math.round(offres.reduce((s,o) => s+o.tjm, 0)/offres.length) : 0;
+  document.getElementById('c-total').textContent = total;
+  document.getElementById('c-encours').textContent = encours;
+  document.getElementById('c-relances').textContent = relances;
+  document.getElementById('c-tjm').textContent = tjmMoy ? tjmMoy+'€' : '—€';
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-actives').textContent = encours;
+  document.getElementById('badge-kanban').textContent = total;
+  document.getElementById('badge-relances').textContent = relances;
+  const pipeline = document.getElementById('cockpit-pipeline');
+  pipeline.innerHTML = COLUMNS.slice(0,5).map(col => {
+    const n = offres.filter(o => o.statut === col.id).length;
+    return `<div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:10px;height:10px;border-radius:50%;background:${col.color};flex-shrink:0;"></div>
+      <div style="font-size:12px;flex:1;">${col.label}</div>
+      <div style="font-size:13px;font-weight:700;font-family:'DM Mono',monospace;color:${col.color};">${n}</div>
+    </div>`;
+  }).join('');
+  const recent = document.getElementById('cockpit-recent');
+  if (!offres.length) {
+    recent.innerHTML = '<div class="empty"><div class="e-icon">◎</div><p>Aucune candidature encore.<br>Clique sur "+ Ajouter une offre" pour commencer.</p></div>';
+    return;
+  }
+  recent.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
+    ${offres.slice(0,5).map(o => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg3);border-radius:var(--radius);cursor:pointer;" onclick="openDetail(${o.id})">
+        <div style="flex:1;font-size:13px;font-weight:600;">${o.titre}</div>
+        <div style="font-size:12px;color:var(--green);font-family:'DM Mono',monospace;">${o.tjm}€/j</div>
+        <span class="tag ${o.statut==='postule'?'green':o.statut==='pret'?'blue':o.statut==='relance'?'purple':'amber'}" style="font-size:10px;">${COLUMNS.find(c=>c.id===o.statut)?.label||o.statut}</span>
+        <div style="font-size:11px;color:var(--text3);">${o.date}</div>
+      </div>`).join('')}
+  </div>`;
+}
+
+function renderPropales() {
+  const container = document.getElementById('propales-container');
+  if (!propales.length) {
+    container.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="e-icon">◻</div><p>Aucune propale sauvegardée.<br>Génère une propale avec l'Agent RH puis sauvegarde-la ici.</p></div>`;
+    return;
+  }
+  container.innerHTML = propales.map(p => `
+    <div class="propale-card">
+      <div class="propale-card-header">
+        <div>
+          <div class="propale-card-title">${p.titre}</div>
+          <div class="propale-card-meta">${p.offre ? 'Pour : '+p.offre+' · ' : ''}${p.date}</div>
+        </div>
+      </div>
+      <div class="propale-body">${p.contenu||'Contenu vide'}</div>
+      <div class="propale-actions">
+        <button class="btn btn-outline-green btn-sm" onclick="copyPropale(${p.id})">Copier →</button>
+        <button class="btn btn-ghost btn-sm" onclick="deletePropale(${p.id})" style="color:var(--red);">Supprimer</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderRelances() {
+  const container = document.getElementById('relances-container');
+  const relances = offres.filter(o => o.statut === 'relance' || o.statut === 'postule');
+  if (!relances.length) {
+    container.innerHTML = `<div class="empty"><div class="e-icon">◷</div><p>Aucune relance à prévoir pour l'instant.<br>Les candidatures avec statut "Postulé" et "Relance" apparaîtront ici.</p></div>`;
+    return;
+  }
+  container.innerHTML = relances.map(o => {
+    const datePost = new Date(o.dateISO);
+    const relanceDate = new Date(datePost.getTime() + 5*24*60*60*1000);
+    const today = new Date();
+    const diff = Math.ceil((relanceDate - today) / (1000*60*60*24));
+    const urgent = diff <= 1;
+    return `<div class="relance-item">
+      <div class="relance-date" style="color:${urgent?'var(--red)':'var(--amber)'}">J+${diff>0?diff:0}</div>
+      <div class="relance-content">
+        <div class="relance-title">${o.titre}</div>
+        <div class="relance-sub">${o.entreprise||''} · Postulé le ${o.date} · Relance le ${relanceDate.toLocaleDateString('fr-FR')}</div>
+      </div>
+      <div class="relance-status">
+        ${urgent ? '<span class="tag red">Urgent</span>' : '<span class="tag amber">Prévu</span>'}
+      </div>
+      <button class="btn btn-outline-green btn-sm" onclick="openClaude('secretaire')">Préparer relance →</button>
+    </div>`;
+  }).join('');
+}
+
+function renderChat() {
+  setAgent(currentAgent);
+}
+
+function renderAll() {
+  renderCockpit();
+  renderKanban();
+  renderPropales();
+  renderRelances();
+}
+
+// ── CHAT ──────────────────────────────────────────────────────────────────────
+function setAgent(name) {
+  currentAgent = name;
+  const ag = AGENTS[name];
+  document.getElementById('chat-avatar').textContent = ag.icon;
+  document.getElementById('chat-avatar').style.background = ag.bg;
+  document.getElementById('chat-name').textContent = ag.name;
+  document.getElementById('chat-sub').textContent = ag.sub;
+  document.querySelectorAll('.chat-agent-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('ca-' + name).classList.add('active');
+  const msgs = document.getElementById('chat-messages');
+  msgs.innerHTML = `<div class="msg agent"><div class="msg-bubble">${ag.welcome}</div><div class="msg-time">maintenant</div></div>`;
+  const qb = document.getElementById('chat-quick-btns');
+  qb.innerHTML = ag.quickBtns.map(b => `<button class="quick-btn" onclick="generatePrompt(\`${b.prompt.replace(/`/g,'\\`')}\`, '${b.lbl}')">${b.lbl}</button>`).join('');
+}
+
+function generatePrompt(prompt, label) {
+  const extra = document.getElementById('chat-input').value.trim();
+  const finalPrompt = extra ? prompt + ' Instructions additionnelles : ' + extra : prompt;
+  const msgs = document.getElementById('chat-messages');
+  const time = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
+  msgs.innerHTML += `<div class="msg user"><div class="msg-bubble">${label}</div><div class="msg-time">${time}</div></div>`;
+  msgs.innerHTML += `
+    <div class="msg agent">
+      <div class="msg-bubble">
+        Prompt généré ! Copie-le ci-dessous et colle-le dans Claude.ai :<br><br>
+        <div style="background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:10px;font-family:'DM Mono',monospace;font-size:11px;color:var(--green);line-height:1.6;margin-top:4px;white-space:pre-wrap;">${finalPrompt}</div>
+        <div style="margin-top:10px;display:flex;gap:6px;">
+          <button class="btn btn-green btn-sm" onclick="navigator.clipboard.writeText(\`${finalPrompt.replace(/`/g,'\\`')}\`)">Copier le prompt</button>
+          <a href="https://claude.ai" target="_blank" class="btn btn-ghost btn-sm" style="text-decoration:none;">Ouvrir Claude.ai →</a>
+        </div>
+      </div>
+      <div class="msg-time">${time}</div>
+    </div>`;
+  msgs.scrollTop = msgs.scrollHeight;
+  document.getElementById('chat-input').value = '';
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input').value.trim();
+  if (!input) return;
+  const ag = AGENTS[currentAgent];
+  const prompt = ag.quickBtns[0].prompt + (input ? ' Instructions : ' + input : '');
+  generatePrompt(prompt, 'Prompt personnalisé');
+}
+
+function openClaude(agent) {
+  if (agent) setAgent(agent);
+  showPanel('chat', null);
+}
+
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function exportData() {
+  const data = JSON.stringify({ offres, propales }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'mes-agents-export.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── SAVE ──────────────────────────────────────────────────────────────────────
+function save() {
+  localStorage.setItem('offres', JSON.stringify(offres));
+  localStorage.setItem('propales', JSON.stringify(propales));
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+function init() {
+  document.getElementById('top-date').textContent = new Date().toLocaleDateString('fr-FR', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  // Charger les 3 offres de démo si vide
+  if (!offres.length) {
+    offres = [
+      { id:1, titre:'PMO / Chef de projet IT · Reporting Bâle III', entreprise:'Free-Work', lieu:'La Défense', tjm:600, match:95, duree:'12 mois renouvelable', statut:'pret', lien:'https://www.free-work.com/fr/tech-it/jobs/project-management-officer/paris', desc:'Pilotage de projets réglementaires COREP/LCR/NSFR, coordination MOA/MOE, KPI. Stack : Jira, Oracle, Power BI, SQL.', date: new Date().toLocaleDateString('fr-FR'), dateISO: new Date().toISOString() },
+      { id:2, titre:'Proxy Product Owner Data & Finance', entreprise:'Free-Work', lieu:'Puteaux', tjm:580, match:92, duree:'3 ans', statut:'pret', lien:'https://www.free-work.com/fr/tech-it/jobs/proxy', desc:'Transformation Finance, pont Finance/IT/Data. Stack : Jira, SAFe, SQL, Python, MongoDB, Snowflake.', date: new Date().toLocaleDateString('fr-FR'), dateISO: new Date().toISOString() },
+      { id:3, titre:'Proxy PO / BA · Assurance', entreprise:'Free-Work', lieu:'Paris', tjm:550, match:88, duree:'6-12 mois', statut:'pret', lien:'https://www.free-work.com/fr/tech-it/jobs/business-analyst', desc:'Backlog, User Stories, SAFe & Scrum, tests, support N1/N2. Stack : Jira, Xray, MongoDB, GitLab.', date: new Date().toLocaleDateString('fr-FR'), dateISO: new Date().toISOString() }
+    ];
+    save();
+  }
+  renderAll();
+  setAgent('apporteur');
+}
+
+init();
+</script>
+</body>
+</html>
