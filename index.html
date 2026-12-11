@@ -79,7 +79,9 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
 .stat-card .s-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
 
 /* KANBAN */
-.kanban { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.kanban { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.kanban-col.drag-over { border-color: var(--green); background: var(--green-bg); }
+.kanban-card.dragging { opacity: 0.4; }
 .kanban-col { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px; min-height: 400px; }
 .kanban-col-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .kanban-col-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -260,6 +262,8 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
         Données stockées<br>localement · 100% privé
       </div>
       <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px;justify-content:center;" onclick="exportData()">Exporter JSON</button>
+      <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:6px;justify-content:center;" onclick="document.getElementById('import-file').click()">Importer JSON</button>
+      <input type="file" id="import-file" accept="application/json,.json" style="display:none" onchange="importData(this)"/>
     </div>
   </div>
 
@@ -275,7 +279,7 @@ html, body { height: 100%; background: var(--bg); color: var(--text); font-famil
       <div class="stats-row">
         <div class="stat-card"><div class="s-lbl">Total candidatures</div><div class="s-val green" id="c-total">0</div><div class="s-sub">depuis le début</div></div>
         <div class="stat-card"><div class="s-lbl">En cours</div><div class="s-val blue" id="c-encours">0</div><div class="s-sub">en attente de réponse</div></div>
-        <div class="stat-card"><div class="s-lbl">Relances à faire</div><div class="s-val amber" id="c-relances">0</div><div class="s-sub">dans les 5 prochains jours</div></div>
+        <div class="stat-card"><div class="s-lbl">Relances à faire</div><div class="s-val amber" id="c-relances">0</div><div class="s-sub">échéance J+5 dans les 5 jours</div></div>
         <div class="stat-card"><div class="s-lbl">TJM moyen visé</div><div class="s-val purple" id="c-tjm">— €</div><div class="s-sub">sur tes candidatures</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
@@ -507,13 +511,7 @@ Contact : a.bendjaballah1306@gmail.com</div>
       </div>
       <div class="form-group">
         <label class="form-label">Statut</label>
-        <select class="form-select" id="f-statut">
-          <option value="trouvee">Offre trouvée</option>
-          <option value="propale">Propale en cours</option>
-          <option value="pret">Dossier prêt</option>
-          <option value="postule">Postulé</option>
-          <option value="relance">Relance</option>
-        </select>
+        <select class="form-select" id="f-statut"></select>
       </div>
     </div>
     <div class="form-group">
@@ -568,15 +566,7 @@ Contact : a.bendjaballah1306@gmail.com</div>
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
       <button class="btn btn-green" id="d-postule-btn">Postuler →</button>
       <button class="btn btn-outline-green" onclick="openClaude('rh')">Adapter propale →</button>
-      <select class="form-select" id="d-statut-change" style="width:auto;" onchange="changeStatut()">
-        <option value="">Changer le statut...</option>
-        <option value="trouvee">Offre trouvée</option>
-        <option value="propale">Propale en cours</option>
-        <option value="pret">Dossier prêt</option>
-        <option value="postule">Postulé</option>
-        <option value="relance">Relance</option>
-        <option value="reponse">Réponse reçue</option>
-      </select>
+      <select class="form-select" id="d-statut-change" style="width:auto;" onchange="changeStatut()"></select>
       <button class="btn btn-ghost btn-sm" id="d-delete-btn" style="color:var(--red);border-color:var(--red-bg);">Supprimer</button>
     </div>
   </div>
@@ -584,18 +574,75 @@ Contact : a.bendjaballah1306@gmail.com</div>
 
 <script>
 // ── DATA ──────────────────────────────────────────────────────────────────────
-let offres = JSON.parse(localStorage.getItem('offres') || '[]');
-let propales = JSON.parse(localStorage.getItem('propales') || '[]');
+const DAY = 24*60*60*1000;
+const RELANCE_DELAI = 5; // jours après la candidature
+
+let offres = loadJSON('offres');
+let propales = loadJSON('propales');
 let currentDetailId = null;
+let generatedPrompts = [];
 
 const COLUMNS = [
-  { id:'trouvee', label:'Offre trouvée', color:'var(--text2)' },
-  { id:'propale', label:'Propale en cours', color:'var(--amber)' },
-  { id:'pret',    label:'Dossier prêt', color:'var(--blue)' },
-  { id:'postule', label:'Postulé', color:'var(--green)' },
-  { id:'relance', label:'Relance', color:'var(--purple)' },
-  { id:'reponse', label:'Réponse reçue', color:'var(--green)' }
+  { id:'trouvee', label:'Offre trouvée', color:'var(--text2)', tag:'amber' },
+  { id:'propale', label:'Propale en cours', color:'var(--amber)', tag:'amber' },
+  { id:'pret',    label:'Dossier prêt', color:'var(--blue)', tag:'blue' },
+  { id:'postule', label:'Postulé', color:'var(--green)', tag:'green' },
+  { id:'relance', label:'Relance', color:'var(--purple)', tag:'purple' },
+  { id:'reponse', label:'Réponse reçue', color:'var(--green)', tag:'green' },
+  { id:'gagnee',  label:'Mission gagnée', color:'var(--green)', tag:'green', fin:true },
+  { id:'refus',   label:'Refus', color:'var(--red)', tag:'red', fin:true },
+  { id:'abandon', label:'Abandonnée', color:'var(--text3)', tag:'red', fin:true }
 ];
+const STATUTS_EN_COURS = ['propale','pret','postule','relance','reponse'];
+const STATUTS_A_RELANCER = ['postule','relance'];
+
+function loadJSON(key) {
+  try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; }
+  catch (e) { return []; }
+}
+function colOf(id) { return COLUMNS.find(c => c.id === id); }
+function statutLabel(id) { return colOf(id)?.label || id; }
+
+// ── SÉCURITÉ ──────────────────────────────────────────────────────────────────
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function safeUrl(u) {
+  try { const url = new URL(String(u || '').trim()); return ['http:','https:'].includes(url.protocol) ? url.href : ''; }
+  catch (e) { return ''; }
+}
+
+// ── DATES ─────────────────────────────────────────────────────────────────────
+function frDate(iso) { return iso ? new Date(iso).toLocaleDateString('fr-FR') : '—'; }
+function startOfDay(d) { const x = new Date(d); x.setHours(0,0,0,0); return x; }
+
+// Date de référence pour la relance : dernière relance faite, sinon date de candidature.
+function relanceInfo(o) {
+  const base = o.dateDerniereRelance || o.datePostule || o.dateISO;
+  const due = new Date(startOfDay(base).getTime() + RELANCE_DELAI*DAY);
+  const diff = Math.round((due - startOfDay(new Date())) / DAY);
+  return { due, diff };
+}
+
+// Applique un changement de statut et garde l'historique.
+function setStatut(o, statut) {
+  if (!o || !statut || o.statut === statut) return;
+  const now = new Date().toISOString();
+  if (statut === 'postule' && !o.datePostule) o.datePostule = now;
+  if (statut === 'relance') { o.dateDerniereRelance = now; o.nbRelances = (o.nbRelances || 0) + 1; }
+  o.statut = statut;
+  o.historique = o.historique || [];
+  o.historique.push({ statut, date: now });
+}
+
+// Migration des offres enregistrées avant l'historique.
+function migrate() {
+  offres.forEach(o => {
+    if (!o.dateISO) o.dateISO = new Date(o.id || Date.now()).toISOString();
+    if (!o.historique) o.historique = [{ statut: o.statut, date: o.dateISO }];
+    if (['postule','relance','reponse'].includes(o.statut) && !o.datePostule) o.datePostule = o.dateISO;
+  });
+}
 
 const AGENTS = {
   apporteur: {
@@ -624,7 +671,7 @@ const AGENTS = {
     name:'Secrétaire', icon:'📬', bg:'var(--purple-bg)', color:'var(--purple)',
     sub:'Génère un récap et prépare les relances',
     quickBtns:[
-      { lbl:'Récap du jour', prompt: `Agent Secrétaire : génère un récapitulatif email de mes candidatures du jour ${new Date().toLocaleDateString('fr-FR')}. Inclus pour chaque dossier : titre du poste, lieu, TJM, match %, lien de postulation, propale prête à copier, et conseils avant entretien. Format professionnel en français à envoyer à a.bendjaballah1306@gmail.com.` },
+      { lbl:'Récap du jour', prompt: `Agent Secrétaire : génère un récapitulatif email de mes candidatures du jour {DATE}. Inclus pour chaque dossier : titre du poste, lieu, TJM, match %, lien de postulation, propale prête à copier, et conseils avant entretien. Format professionnel en français à envoyer à a.bendjaballah1306@gmail.com.` },
       { lbl:'Préparer relances J+5', prompt: `Agent Secrétaire : prépare 3 emails de relance courts et professionnels pour mes candidatures envoyées il y a 5 jours. Postes : PMO Bâle III La Défense, Proxy PO Data Puteaux, Proxy PO Assurance Paris. Ton professionnel, 3 lignes max par email.` },
       { lbl:'Vérifier dossier', prompt: `Agent Secrétaire : fais une vérification finale de mon dossier de candidature. Vérifie que la propale est cohérente, que toutes les infos clés sont présentes (titre, compétences, expériences, contact), et liste les corrections éventuelles. Propale : Proxy PO/BA Aimad Bendjaballah — Coface, BNP Paribas, AFD, Banque de France.` },
       { lbl:'Bilan hebdomadaire', prompt: `Agent Secrétaire : génère un bilan hebdomadaire de ma recherche freelance. Résume les offres étudiées, les candidatures envoyées, les relances à prévoir, et les points d'amélioration pour la semaine suivante. Critères : TJM 500€+/j, Freelance, Île-de-France.` }
@@ -639,8 +686,9 @@ let currentAgent = 'apporteur';
 function showPanel(name, el) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-' + name).classList.add('active');
-  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-  if (el) el.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    n.classList.toggle('active', el ? n === el : (n.getAttribute('onclick') || '').includes(`'${name}'`));
+  });
   if (name === 'kanban') renderKanban();
   if (name === 'cockpit') renderCockpit();
   if (name === 'propales') renderPropales();
@@ -655,24 +703,36 @@ document.querySelectorAll('.modal-overlay').forEach(m => {
   m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
 });
 
+function fillStatutSelects() {
+  const opts = COLUMNS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('');
+  document.getElementById('f-statut').innerHTML = opts;
+  document.getElementById('d-statut-change').innerHTML = '<option value="">Changer le statut...</option>' + opts;
+}
+
 // ── OFFRES ────────────────────────────────────────────────────────────────────
+function numOrNull(v) { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; }
+
 function addOffre() {
   const titre = document.getElementById('f-titre').value.trim();
-  if (!titre) return;
+  if (!titre) { document.getElementById('f-titre').focus(); return; }
+  const now = new Date().toISOString();
+  const statut = document.getElementById('f-statut').value;
   const offre = {
     id: Date.now(),
     titre,
-    entreprise: document.getElementById('f-entreprise').value,
-    lieu: document.getElementById('f-lieu').value,
-    tjm: parseInt(document.getElementById('f-tjm').value) || 500,
-    match: parseInt(document.getElementById('f-match').value) || 80,
-    duree: document.getElementById('f-duree').value,
-    statut: document.getElementById('f-statut').value,
-    lien: document.getElementById('f-lien').value,
-    desc: document.getElementById('f-desc').value,
-    date: new Date().toLocaleDateString('fr-FR'),
-    dateISO: new Date().toISOString()
+    entreprise: document.getElementById('f-entreprise').value.trim(),
+    lieu: document.getElementById('f-lieu').value.trim(),
+    tjm: numOrNull(document.getElementById('f-tjm').value),
+    match: numOrNull(document.getElementById('f-match').value),
+    duree: document.getElementById('f-duree').value.trim(),
+    statut: 'trouvee',
+    lien: document.getElementById('f-lien').value.trim(),
+    desc: document.getElementById('f-desc').value.trim(),
+    date: frDate(now),
+    dateISO: now,
+    historique: [{ statut: 'trouvee', date: now }]
   };
+  setStatut(offre, statut);
   offres.unshift(offre);
   save();
   closeModal('modal-add');
@@ -681,42 +741,54 @@ function addOffre() {
   renderAll();
 }
 
+function fmtTjm(o) { return o.tjm != null ? `${o.tjm} €/j` : 'TJM ?'; }
+function matchTag(m) { return m >= 90 ? 'green' : m >= 80 ? 'blue' : 'amber'; }
+
 function openDetail(id) {
   const o = offres.find(x => x.id === id);
   if (!o) return;
   currentDetailId = id;
   document.getElementById('d-titre').textContent = o.titre;
-  const matchColor = o.match >= 90 ? 'var(--green)' : o.match >= 80 ? 'var(--blue)' : 'var(--amber)';
+  const lien = safeUrl(o.lien);
+  const col = colOf(o.statut);
+  const histo = (o.historique || []).slice().reverse().map(h =>
+    `<div style="display:flex;justify-content:space-between;"><span>${esc(statutLabel(h.statut))}</span><span style="color:var(--text3);font-family:'DM Mono',monospace;">${frDate(h.date)}</span></div>`).join('');
   document.getElementById('d-content').innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
-      <span class="tag green">${o.tjm} €/j</span>
-      <span class="tag blue">${o.match}% match</span>
-      <span class="tag purple">${o.statut}</span>
-      ${o.duree ? `<span class="tag amber">${o.duree}</span>` : ''}
+      <span class="tag green">${esc(fmtTjm(o))}</span>
+      ${o.match != null ? `<span class="tag ${matchTag(o.match)}">${esc(o.match)}% match</span>` : ''}
+      <span class="tag ${col?.tag || 'purple'}">${esc(statutLabel(o.statut))}</span>
+      ${o.duree ? `<span class="tag amber">${esc(o.duree)}</span>` : ''}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;font-size:13px;">
-      <div><span style="color:var(--text3)">Plateforme :</span> ${o.entreprise||'—'}</div>
-      <div><span style="color:var(--text3)">Lieu :</span> ${o.lieu||'—'}</div>
-      <div><span style="color:var(--text3)">Ajouté le :</span> ${o.date}</div>
+      <div><span style="color:var(--text3)">Plateforme :</span> ${esc(o.entreprise || '—')}</div>
+      <div><span style="color:var(--text3)">Lieu :</span> ${esc(o.lieu || '—')}</div>
+      <div><span style="color:var(--text3)">Ajouté le :</span> ${frDate(o.dateISO)}</div>
+      <div><span style="color:var(--text3)">Postulé le :</span> ${frDate(o.datePostule)}</div>
+      ${o.nbRelances ? `<div><span style="color:var(--text3)">Relances faites :</span> ${o.nbRelances}</div>` : ''}
     </div>
-    ${o.desc ? `<div style="background:var(--bg3);border-radius:var(--radius);padding:12px;font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:14px;">${o.desc}</div>` : ''}
-    ${o.lien ? `<div style="margin-bottom:8px;"><a href="${o.lien}" target="_blank" style="color:var(--blue);font-size:12px;">${o.lien}</a></div>` : ''}
+    ${o.desc ? `<div style="background:var(--bg3);border-radius:var(--radius);padding:12px;font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:14px;white-space:pre-wrap;">${esc(o.desc)}</div>` : ''}
+    ${lien ? `<div style="margin-bottom:8px;"><a href="${esc(lien)}" target="_blank" rel="noopener" style="color:var(--blue);font-size:12px;word-break:break-all;">${esc(lien)}</a></div>` : ''}
+    ${histo ? `<div style="margin-top:12px;font-size:12px;color:var(--text2);"><div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;">Historique</div><div style="display:flex;flex-direction:column;gap:4px;">${histo}</div></div>` : ''}
   `;
-  if (o.lien) {
-    document.getElementById('d-postule-btn').onclick = () => window.open(o.lien, '_blank');
-    document.getElementById('d-postule-btn').style.display = '';
-  } else {
-    document.getElementById('d-postule-btn').style.display = 'none';
-  }
-  document.getElementById('d-delete-btn').onclick = () => { deleteOffre(id); closeModal('modal-detail'); };
+  const postBtn = document.getElementById('d-postule-btn');
+  if (lien) { postBtn.onclick = () => window.open(lien, '_blank', 'noopener'); postBtn.style.display = ''; }
+  else postBtn.style.display = 'none';
+  document.getElementById('d-statut-change').value = '';
+  document.getElementById('d-delete-btn').onclick = () => {
+    if (!confirm('Supprimer cette offre ?')) return;
+    deleteOffre(id); closeModal('modal-detail');
+  };
   openModal('modal-detail');
 }
 
 function changeStatut() {
-  const val = document.getElementById('d-statut-change').value;
+  const sel = document.getElementById('d-statut-change');
+  const val = sel.value;
+  sel.value = '';
   if (!val || !currentDetailId) return;
   const o = offres.find(x => x.id === currentDetailId);
-  if (o) { o.statut = val; save(); renderAll(); }
+  if (o) { setStatut(o, val); save(); renderAll(); }
   closeModal('modal-detail');
 }
 
@@ -729,8 +801,8 @@ function deleteOffre(id) {
 // ── PROPALES ──────────────────────────────────────────────────────────────────
 function addPropale() {
   const titre = document.getElementById('fp-titre').value.trim();
-  if (!titre) return;
-  propales.unshift({ id: Date.now(), titre, offre: document.getElementById('fp-offre').value, contenu: document.getElementById('fp-contenu').value, date: new Date().toLocaleDateString('fr-FR') });
+  if (!titre) { document.getElementById('fp-titre').focus(); return; }
+  propales.unshift({ id: Date.now(), titre, offre: document.getElementById('fp-offre').value.trim(), contenu: document.getElementById('fp-contenu').value, date: frDate(new Date().toISOString()) });
   save();
   closeModal('modal-propale');
   ['fp-titre','fp-offre','fp-contenu'].forEach(id => document.getElementById(id).value = '');
@@ -738,68 +810,101 @@ function addPropale() {
 }
 
 function deletePropale(id) {
+  if (!confirm('Supprimer cette propale ?')) return;
   propales = propales.filter(x => x.id !== id);
   save();
   renderPropales();
 }
 
-function copyPropale(id) {
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    if (!btn) return;
+    const old = btn.textContent;
+    btn.textContent = 'Copié ✓';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  });
+}
+
+function copyPropale(id, btn) {
   const p = propales.find(x => x.id === id);
-  if (p) { navigator.clipboard.writeText(p.contenu); }
+  if (p) copyText(p.contenu || '', btn);
+}
+
+// ── KANBAN (glisser-déposer) ──────────────────────────────────────────────────
+function onCardDragStart(e, id) {
+  e.dataTransfer.setData('text/plain', String(id));
+  e.dataTransfer.effectAllowed = 'move';
+  e.currentTarget.classList.add('dragging');
+}
+function onCardDragEnd(e) { e.currentTarget.classList.remove('dragging'); }
+function onColDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onColDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('drag-over'); }
+function onColDrop(e, statut) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const id = Number(e.dataTransfer.getData('text/plain'));
+  const o = offres.find(x => x.id === id);
+  if (o && o.statut !== statut) { setStatut(o, statut); save(); renderAll(); }
 }
 
 // ── RENDER ────────────────────────────────────────────────────────────────────
 function renderKanban() {
   const board = document.getElementById('kanban-board');
-  board.innerHTML = '';
-  COLUMNS.forEach(col => {
+  board.innerHTML = COLUMNS.map(col => {
     const cards = offres.filter(o => o.statut === col.id);
-    const colEl = document.createElement('div');
-    colEl.className = 'kanban-col';
-    colEl.innerHTML = `
+    return `<div class="kanban-col" ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)" ondrop="onColDrop(event,'${col.id}')">
       <div class="kanban-col-header">
-        <div class="kanban-col-title" style="color:${col.color}">${col.label}</div>
+        <div class="kanban-col-title" style="color:${col.color}">${esc(col.label)}</div>
         <div class="kanban-col-count">${cards.length}</div>
       </div>
-      <div class="kanban-cards" id="kc-${col.id}">
+      <div class="kanban-cards">
         ${cards.map(o => `
-          <div class="kanban-card" onclick="openDetail(${o.id})">
-            <div class="kc-title">${o.titre}</div>
-            <div class="kc-meta">${o.entreprise||''} ${o.lieu ? '· '+o.lieu : ''}</div>
+          <div class="kanban-card" draggable="true" ondragstart="onCardDragStart(event,${o.id})" ondragend="onCardDragEnd(event)" onclick="openDetail(${o.id})">
+            <div class="kc-title">${esc(o.titre)}</div>
+            <div class="kc-meta">${esc(o.entreprise || '')} ${o.lieu ? '· ' + esc(o.lieu) : ''}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div class="kc-tjm">${o.tjm}€/j</div>
-              <div class="kc-match">${o.match}% match</div>
+              <div class="kc-tjm">${esc(fmtTjm(o))}</div>
+              ${o.match != null ? `<div class="kc-match">${esc(o.match)}% match</div>` : ''}
             </div>
             <div class="kc-tags">
-              ${o.duree ? `<span class="tag amber">${o.duree}</span>` : ''}
-              <span class="tag ${o.match>=90?'green':o.match>=80?'blue':'amber'}">${o.match}%</span>
+              ${o.duree ? `<span class="tag amber">${esc(o.duree)}</span>` : ''}
+              ${o.match != null ? `<span class="tag ${matchTag(o.match)}">${esc(o.match)}%</span>` : ''}
             </div>
           </div>`).join('')}
       </div>
-      <button class="add-card-btn" onclick="openModal('modal-add')">+ Ajouter</button>`;
-    board.appendChild(colEl);
-  });
+      ${col.fin ? '' : `<button class="add-card-btn" onclick="openAddWithStatut('${col.id}')">+ Ajouter</button>`}
+    </div>`;
+  }).join('');
+}
+
+function openAddWithStatut(statut) {
+  document.getElementById('f-statut').value = statut;
+  openModal('modal-add');
+}
+
+function relancesDues() {
+  return offres.filter(o => STATUTS_A_RELANCER.includes(o.statut) && relanceInfo(o).diff <= RELANCE_DELAI);
 }
 
 function renderCockpit() {
   const total = offres.length;
-  const encours = offres.filter(o => ['propale','pret','postule'].includes(o.statut)).length;
-  const relances = offres.filter(o => o.statut === 'relance').length;
-  const tjmMoy = offres.length ? Math.round(offres.reduce((s,o) => s+o.tjm, 0)/offres.length) : 0;
+  const encours = offres.filter(o => STATUTS_EN_COURS.includes(o.statut)).length;
+  const relances = relancesDues().length;
+  const avecTjm = offres.filter(o => o.tjm != null);
+  const tjmMoy = avecTjm.length ? Math.round(avecTjm.reduce((s,o) => s + o.tjm, 0) / avecTjm.length) : 0;
   document.getElementById('c-total').textContent = total;
   document.getElementById('c-encours').textContent = encours;
   document.getElementById('c-relances').textContent = relances;
-  document.getElementById('c-tjm').textContent = tjmMoy ? tjmMoy+'€' : '—€';
+  document.getElementById('c-tjm').textContent = tjmMoy ? tjmMoy + ' €' : '— €';
   document.getElementById('stat-total').textContent = total;
   document.getElementById('stat-actives').textContent = encours;
   document.getElementById('badge-kanban').textContent = total;
-  document.getElementById('badge-relances').textContent = relances;
-  const pipeline = document.getElementById('cockpit-pipeline');
-  pipeline.innerHTML = COLUMNS.slice(0,5).map(col => {
+  document.getElementById('badge-relances').textContent = offres.filter(o => STATUTS_A_RELANCER.includes(o.statut) && relanceInfo(o).diff <= 0).length;
+  document.getElementById('cockpit-pipeline').innerHTML = COLUMNS.map(col => {
     const n = offres.filter(o => o.statut === col.id).length;
     return `<div style="display:flex;align-items:center;gap:10px;">
       <div style="width:10px;height:10px;border-radius:50%;background:${col.color};flex-shrink:0;"></div>
-      <div style="font-size:12px;flex:1;">${col.label}</div>
+      <div style="font-size:12px;flex:1;">${esc(col.label)}</div>
       <div style="font-size:13px;font-weight:700;font-family:'DM Mono',monospace;color:${col.color};">${n}</div>
     </div>`;
   }).join('');
@@ -811,10 +916,10 @@ function renderCockpit() {
   recent.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
     ${offres.slice(0,5).map(o => `
       <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg3);border-radius:var(--radius);cursor:pointer;" onclick="openDetail(${o.id})">
-        <div style="flex:1;font-size:13px;font-weight:600;">${o.titre}</div>
-        <div style="font-size:12px;color:var(--green);font-family:'DM Mono',monospace;">${o.tjm}€/j</div>
-        <span class="tag ${o.statut==='postule'?'green':o.statut==='pret'?'blue':o.statut==='relance'?'purple':'amber'}" style="font-size:10px;">${COLUMNS.find(c=>c.id===o.statut)?.label||o.statut}</span>
-        <div style="font-size:11px;color:var(--text3);">${o.date}</div>
+        <div style="flex:1;font-size:13px;font-weight:600;">${esc(o.titre)}</div>
+        <div style="font-size:12px;color:var(--green);font-family:'DM Mono',monospace;">${esc(fmtTjm(o))}</div>
+        <span class="tag ${colOf(o.statut)?.tag || 'amber'}" style="font-size:10px;">${esc(statutLabel(o.statut))}</span>
+        <div style="font-size:11px;color:var(--text3);">${frDate(o.dateISO)}</div>
       </div>`).join('')}
   </div>`;
 }
@@ -829,43 +934,67 @@ function renderPropales() {
     <div class="propale-card">
       <div class="propale-card-header">
         <div>
-          <div class="propale-card-title">${p.titre}</div>
-          <div class="propale-card-meta">${p.offre ? 'Pour : '+p.offre+' · ' : ''}${p.date}</div>
+          <div class="propale-card-title">${esc(p.titre)}</div>
+          <div class="propale-card-meta">${p.offre ? 'Pour : ' + esc(p.offre) + ' · ' : ''}${esc(p.date)}</div>
         </div>
       </div>
-      <div class="propale-body">${p.contenu||'Contenu vide'}</div>
+      <div class="propale-body">${esc(p.contenu || 'Contenu vide')}</div>
       <div class="propale-actions">
-        <button class="btn btn-outline-green btn-sm" onclick="copyPropale(${p.id})">Copier →</button>
+        <button class="btn btn-outline-green btn-sm" onclick="copyPropale(${p.id}, this)">Copier →</button>
         <button class="btn btn-ghost btn-sm" onclick="deletePropale(${p.id})" style="color:var(--red);">Supprimer</button>
       </div>
     </div>`).join('');
 }
 
+function relanceLabel(diff) {
+  if (diff > 1) return `Dans ${diff} j`;
+  if (diff === 1) return 'Demain';
+  if (diff === 0) return "Aujourd'hui";
+  return `Retard ${-diff} j`;
+}
+
 function renderRelances() {
   const container = document.getElementById('relances-container');
-  const relances = offres.filter(o => o.statut === 'relance' || o.statut === 'postule');
-  if (!relances.length) {
+  const list = offres.filter(o => STATUTS_A_RELANCER.includes(o.statut))
+    .map(o => ({ o, ...relanceInfo(o) }))
+    .sort((a, b) => a.diff - b.diff);
+  if (!list.length) {
     container.innerHTML = `<div class="empty"><div class="e-icon">◷</div><p>Aucune relance à prévoir pour l'instant.<br>Les candidatures avec statut "Postulé" et "Relance" apparaîtront ici.</p></div>`;
     return;
   }
-  container.innerHTML = relances.map(o => {
-    const datePost = new Date(o.dateISO);
-    const relanceDate = new Date(datePost.getTime() + 5*24*60*60*1000);
-    const today = new Date();
-    const diff = Math.ceil((relanceDate - today) / (1000*60*60*24));
-    const urgent = diff <= 1;
+  container.innerHTML = list.map(({ o, due, diff }) => {
+    const urgent = diff <= 0;
+    const depuis = o.dateDerniereRelance ? `Relancé le ${frDate(o.dateDerniereRelance)}` : `Postulé le ${frDate(o.datePostule || o.dateISO)}`;
     return `<div class="relance-item">
-      <div class="relance-date" style="color:${urgent?'var(--red)':'var(--amber)'}">J+${diff>0?diff:0}</div>
+      <div class="relance-date" style="color:${urgent ? 'var(--red)' : 'var(--amber)'}">${relanceLabel(diff)}</div>
       <div class="relance-content">
-        <div class="relance-title">${o.titre}</div>
-        <div class="relance-sub">${o.entreprise||''} · Postulé le ${o.date} · Relance le ${relanceDate.toLocaleDateString('fr-FR')}</div>
+        <div class="relance-title">${esc(o.titre)}</div>
+        <div class="relance-sub">${esc(o.entreprise || '—')} · ${depuis} · Relance le ${due.toLocaleDateString('fr-FR')}</div>
       </div>
       <div class="relance-status">
-        ${urgent ? '<span class="tag red">Urgent</span>' : '<span class="tag amber">Prévu</span>'}
+        ${urgent ? '<span class="tag red">À faire</span>' : '<span class="tag amber">Prévu</span>'}
       </div>
+      <button class="btn btn-ghost btn-sm" onclick="markRelanceFaite(${o.id})">Relance faite ✓</button>
       <button class="btn btn-outline-green btn-sm" onclick="openClaude('secretaire')">Préparer relance →</button>
     </div>`;
   }).join('');
+}
+
+function markRelanceFaite(id) {
+  const o = offres.find(x => x.id === id);
+  if (!o) return;
+  if (o.statut === 'relance') {
+    // Nouvelle relance sur une offre déjà en relance : on repart pour J+5.
+    const now = new Date().toISOString();
+    o.dateDerniereRelance = now;
+    o.nbRelances = (o.nbRelances || 0) + 1;
+    o.historique = o.historique || [];
+    o.historique.push({ statut: 'relance', date: now });
+  } else {
+    setStatut(o, 'relance');
+  }
+  save();
+  renderAll();
 }
 
 function renderChat() {
@@ -889,30 +1018,36 @@ function setAgent(name) {
   document.getElementById('chat-sub').textContent = ag.sub;
   document.querySelectorAll('.chat-agent-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('ca-' + name).classList.add('active');
-  const msgs = document.getElementById('chat-messages');
-  msgs.innerHTML = `<div class="msg agent"><div class="msg-bubble">${ag.welcome}</div><div class="msg-time">maintenant</div></div>`;
-  const qb = document.getElementById('chat-quick-btns');
-  qb.innerHTML = ag.quickBtns.map(b => `<button class="quick-btn" onclick="generatePrompt(\`${b.prompt.replace(/`/g,'\\`')}\`, '${b.lbl}')">${b.lbl}</button>`).join('');
+  document.getElementById('chat-messages').innerHTML = `<div class="msg agent"><div class="msg-bubble">${ag.welcome}</div><div class="msg-time">maintenant</div></div>`;
+  document.getElementById('chat-quick-btns').innerHTML = ag.quickBtns
+    .map((b, i) => `<button class="quick-btn" onclick="quickPrompt(${i})">${esc(b.lbl)}</button>`).join('');
+}
+
+function quickPrompt(i) {
+  const b = AGENTS[currentAgent].quickBtns[i];
+  if (b) generatePrompt(b.prompt, b.lbl);
 }
 
 function generatePrompt(prompt, label) {
   const extra = document.getElementById('chat-input').value.trim();
-  const finalPrompt = extra ? prompt + ' Instructions additionnelles : ' + extra : prompt;
+  const base = prompt.replace(/\{DATE\}/g, new Date().toLocaleDateString('fr-FR'));
+  const finalPrompt = extra ? base + ' Instructions additionnelles : ' + extra : base;
+  const idx = generatedPrompts.push(finalPrompt) - 1;
   const msgs = document.getElementById('chat-messages');
   const time = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
-  msgs.innerHTML += `<div class="msg user"><div class="msg-bubble">${label}</div><div class="msg-time">${time}</div></div>`;
-  msgs.innerHTML += `
+  msgs.insertAdjacentHTML('beforeend', `<div class="msg user"><div class="msg-bubble">${esc(label)}</div><div class="msg-time">${time}</div></div>`);
+  msgs.insertAdjacentHTML('beforeend', `
     <div class="msg agent">
       <div class="msg-bubble">
         Prompt généré ! Copie-le ci-dessous et colle-le dans Claude.ai :<br><br>
-        <div style="background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:10px;font-family:'DM Mono',monospace;font-size:11px;color:var(--green);line-height:1.6;margin-top:4px;white-space:pre-wrap;">${finalPrompt}</div>
+        <div style="background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:10px;font-family:'DM Mono',monospace;font-size:11px;color:var(--green);line-height:1.6;margin-top:4px;white-space:pre-wrap;">${esc(finalPrompt)}</div>
         <div style="margin-top:10px;display:flex;gap:6px;">
-          <button class="btn btn-green btn-sm" onclick="navigator.clipboard.writeText(\`${finalPrompt.replace(/`/g,'\\`')}\`)">Copier le prompt</button>
-          <a href="https://claude.ai" target="_blank" class="btn btn-ghost btn-sm" style="text-decoration:none;">Ouvrir Claude.ai →</a>
+          <button class="btn btn-green btn-sm" onclick="copyText(generatedPrompts[${idx}], this)">Copier le prompt</button>
+          <a href="https://claude.ai" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="text-decoration:none;">Ouvrir Claude.ai →</a>
         </div>
       </div>
       <div class="msg-time">${time}</div>
-    </div>`;
+    </div>`);
   msgs.scrollTop = msgs.scrollHeight;
   document.getElementById('chat-input').value = '';
 }
@@ -920,24 +1055,46 @@ function generatePrompt(prompt, label) {
 function sendChat() {
   const input = document.getElementById('chat-input').value.trim();
   if (!input) return;
-  const ag = AGENTS[currentAgent];
-  const prompt = ag.quickBtns[0].prompt + (input ? ' Instructions : ' + input : '');
-  generatePrompt(prompt, 'Prompt personnalisé');
+  // generatePrompt ajoute le contenu du champ comme instructions additionnelles.
+  generatePrompt(AGENTS[currentAgent].quickBtns[0].prompt, 'Prompt personnalisé');
 }
 
 function openClaude(agent) {
-  if (agent) setAgent(agent);
+  closeModal('modal-detail');
+  if (agent) currentAgent = agent;
   showPanel('chat', null);
 }
 
-// ── EXPORT ────────────────────────────────────────────────────────────────────
+// ── EXPORT / IMPORT ───────────────────────────────────────────────────────────
 function exportData() {
-  const data = JSON.stringify({ offres, propales }, null, 2);
+  const data = JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), offres, propales }, null, 2);
   const blob = new Blob([data], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'mes-agents-export.json'; a.click();
+  a.href = url; a.download = `mes-agents-export-${new Date().toISOString().slice(0,10)}.json`; a.click();
   URL.revokeObjectURL(url);
+}
+
+function importData(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (e) { alert('Fichier JSON invalide.'); return; }
+    if (!data || !Array.isArray(data.offres) || !Array.isArray(data.propales)) {
+      alert('Ce fichier ne ressemble pas à un export mes-agents (offres et propales attendues).');
+      return;
+    }
+    if (!confirm(`Remplacer tes données actuelles (${offres.length} offres, ${propales.length} propales) par celles du fichier (${data.offres.length} offres, ${data.propales.length} propales) ?`)) return;
+    offres = data.offres;
+    propales = data.propales;
+    migrate();
+    save();
+    renderAll();
+  };
+  reader.readAsText(file);
 }
 
 // ── SAVE ──────────────────────────────────────────────────────────────────────
@@ -949,15 +1106,24 @@ function save() {
 // ── INIT ──────────────────────────────────────────────────────────────────────
 function init() {
   document.getElementById('top-date').textContent = new Date().toLocaleDateString('fr-FR', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  // Charger les 3 offres de démo si vide
-  if (!offres.length) {
+  fillStatutSelects();
+  // Offres de démo uniquement à la toute première visite (pas après avoir tout supprimé).
+  const firstVisit = localStorage.getItem('offres') === null && localStorage.getItem('demoLoaded') === null;
+  if (firstVisit) {
+    const now = new Date().toISOString();
+    const demo = (id, titre, lieu, tjm, match, duree, lien, desc) => ({
+      id, titre, entreprise:'Free-Work', lieu, tjm, match, duree, statut:'pret', lien, desc,
+      date: frDate(now), dateISO: now, historique: [{ statut:'pret', date: now }]
+    });
     offres = [
-      { id:1, titre:'PMO / Chef de projet IT · Reporting Bâle III', entreprise:'Free-Work', lieu:'La Défense', tjm:600, match:95, duree:'12 mois renouvelable', statut:'pret', lien:'https://www.free-work.com/fr/tech-it/jobs/project-management-officer/paris', desc:'Pilotage de projets réglementaires COREP/LCR/NSFR, coordination MOA/MOE, KPI. Stack : Jira, Oracle, Power BI, SQL.', date: new Date().toLocaleDateString('fr-FR'), dateISO: new Date().toISOString() },
-      { id:2, titre:'Proxy Product Owner Data & Finance', entreprise:'Free-Work', lieu:'Puteaux', tjm:580, match:92, duree:'3 ans', statut:'pret', lien:'https://www.free-work.com/fr/tech-it/jobs/proxy', desc:'Transformation Finance, pont Finance/IT/Data. Stack : Jira, SAFe, SQL, Python, MongoDB, Snowflake.', date: new Date().toLocaleDateString('fr-FR'), dateISO: new Date().toISOString() },
-      { id:3, titre:'Proxy PO / BA · Assurance', entreprise:'Free-Work', lieu:'Paris', tjm:550, match:88, duree:'6-12 mois', statut:'pret', lien:'https://www.free-work.com/fr/tech-it/jobs/business-analyst', desc:'Backlog, User Stories, SAFe & Scrum, tests, support N1/N2. Stack : Jira, Xray, MongoDB, GitLab.', date: new Date().toLocaleDateString('fr-FR'), dateISO: new Date().toISOString() }
+      demo(1, 'PMO / Chef de projet IT · Reporting Bâle III', 'La Défense', 600, 95, '12 mois renouvelable', 'https://www.free-work.com/fr/tech-it/jobs/project-management-officer/paris', 'Pilotage de projets réglementaires COREP/LCR/NSFR, coordination MOA/MOE, KPI. Stack : Jira, Oracle, Power BI, SQL.'),
+      demo(2, 'Proxy Product Owner Data & Finance', 'Puteaux', 580, 92, '3 ans', 'https://www.free-work.com/fr/tech-it/jobs/proxy', 'Transformation Finance, pont Finance/IT/Data. Stack : Jira, SAFe, SQL, Python, MongoDB, Snowflake.'),
+      demo(3, 'Proxy PO / BA · Assurance', 'Paris', 550, 88, '6-12 mois', 'https://www.free-work.com/fr/tech-it/jobs/business-analyst', 'Backlog, User Stories, SAFe & Scrum, tests, support N1/N2. Stack : Jira, Xray, MongoDB, GitLab.')
     ];
-    save();
   }
+  localStorage.setItem('demoLoaded', '1');
+  migrate();
+  save();
   renderAll();
   setAgent('apporteur');
 }
